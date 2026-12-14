@@ -110,12 +110,28 @@ Together the reports use all nine tables.
 
 ## Getting started
 
-**Requirements:** Python 3.12+ and MySQL Server 8.
+### Option 1: Docker (recommended, nothing else to install)
+
+Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ```bash
 git clone https://github.com/dnnyzllr/GymBase.git
 cd GymBase
+docker compose up
 ```
+
+Open **http://localhost:5000**. Compose starts MySQL 8.4, loads the schema and 390
+rows of sample data, then starts the app once the database is healthy.
+
+| Task | Command |
+|---|---|
+| Stop | `Ctrl+C`, or `docker compose down` |
+| Reset to the original sample data | `docker compose down -v` then `docker compose up` |
+| Connect with MySQL Workbench | `localhost:3307`, user `root`, password `gymbase_dev` |
+
+### Option 2: Local Python + MySQL
+
+Requires Python 3.12+ and MySQL Server 8.
 
 | | Windows | macOS / Linux |
 |---|---|---|
@@ -124,8 +140,7 @@ cd GymBase
 
 The first run creates `backend/.env`. Set `DB_PASSWORD` to your MySQL password and
 run it again. The script then creates a virtual environment, installs dependencies,
-builds the `gymbase` database with 390 rows of sample data, and serves the app at
-**http://localhost:5000**.
+builds the `gymbase` database, and serves the app at **http://localhost:5000**.
 
 **No local MySQL?** Point `backend/.env` at any hosted MySQL 8 server that has the
 `gymbase` schema loaded (set `DB_HOST`, `DB_USER`, `DB_PASSWORD` and `DB_SSL=true`).
@@ -165,7 +180,9 @@ database/
   application_queries.sql    all app queries in one file
   seed/                      data generator + Mockaroo inputs
 docs/                        demo GIF and screenshots
-run.bat / run.sh             one-command setup and start
+docker-compose.yml           MySQL + app in containers
+Dockerfile                   app image
+run.bat / run.sh             setup and start without Docker
 ```
 
 ## Sample data

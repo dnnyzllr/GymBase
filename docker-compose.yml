@@ -1,0 +1,38 @@
+# One command runs everything:  docker compose up
+# Then open http://localhost:5000
+# Reset to the original sample data:  docker compose down -v  then  docker compose up
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: gymbase_dev   # local demo only
+    volumes:
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/sample_data.sql:/docker-entrypoint-initdb.d/02-sample_data.sql:ro
+      - gymbase-data:/var/lib/mysql
+    ports:
+      - "3307:3306"   # 3307 on your machine, so it won't clash with a local MySQL
+    healthcheck:
+      # TCP (not the socket) so it only passes once the init scripts have finished
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pgymbase_dev"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+
+  app:
+    build: .
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: gymbase_dev
+      DB_NAME: gymbase
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  gymbase-data:
