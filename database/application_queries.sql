@@ -1,6 +1,7 @@
 -- GymBase application queries (Iteration 4)
 -- Every SQL statement the staff app runs, copied from backend/queries.py.
 -- %(name)s marks a parameter the app fills in safely (mysql-connector placeholders).
+-- An optional filter left blank is passed as NULL, so `%(x)s IS NULL OR ...` skips it.
 
 -- ===================== SEARCHES AND REPORTS =====================
 
@@ -14,7 +15,7 @@ LEFT JOIN Membership ms
       AND ms.Start_Date <= CURDATE()
       AND (ms.End_Date IS NULL OR ms.End_Date >= CURDATE())
 LEFT JOIN Plan pl ON pl.P_ID = ms.P_ID
-WHERE %(q)s = ''
+WHERE %(q)s IS NULL
    OR CONCAT(m.Fname, ' ', m.Lname) LIKE %(q_like)s
    OR m.Email LIKE %(q_like)s
    OR m.Phone LIKE %(q_like)s
@@ -30,9 +31,9 @@ SELECT s.SESH_ID, st.Name AS Style, s.Date, s.Start_Time, s.Length, s.Capacity,
          WHERE tb.SESH_ID = s.SESH_ID) AS Trainers
 FROM Session s
 JOIN Style st ON st.S_ID = s.S_ID
-WHERE (%(style)s = '' OR s.S_ID = %(style)s)
-  AND (%(date_from)s = '' OR s.Date >= %(date_from)s)
-  AND (%(date_to)s = '' OR s.Date <= %(date_to)s)
+WHERE (%(style)s IS NULL OR s.S_ID = %(style)s)
+  AND (%(date_from)s IS NULL OR s.Date >= %(date_from)s)
+  AND (%(date_to)s IS NULL OR s.Date <= %(date_to)s)
 ORDER BY s.Date DESC, s.Start_Time;
 
 -- [S3_PAYMENT_SEARCH] used on: Payments page
@@ -43,9 +44,9 @@ FROM Payment p
 JOIN Membership ms ON ms.MS_ID = p.MS_ID
 JOIN Member m ON m.M_ID = ms.M_ID
 JOIN Plan pl ON pl.P_ID = ms.P_ID
-WHERE (%(member)s = '' OR m.M_ID = %(member)s)
-  AND (%(date_from)s = '' OR p.Date >= %(date_from)s)
-  AND (%(date_to)s = '' OR p.Date <= %(date_to)s)
+WHERE (%(member)s IS NULL OR m.M_ID = %(member)s)
+  AND (%(date_from)s IS NULL OR p.Date >= %(date_from)s)
+  AND (%(date_to)s IS NULL OR p.Date <= %(date_to)s)
 ORDER BY p.Date DESC, p.PAY_ID DESC;
 
 -- [S4_SESSION_ROSTER] used on: Sessions page, Roster
@@ -67,9 +68,9 @@ SELECT * FROM (
     FROM Membership ms
     JOIN Member m ON m.M_ID = ms.M_ID
     JOIN Plan pl ON pl.P_ID = ms.P_ID
-    WHERE (%(plan)s = '' OR ms.P_ID = %(plan)s)
+    WHERE (%(plan)s IS NULL OR ms.P_ID = %(plan)s)
 ) x
-WHERE (%(status)s = '' OR Status = %(status)s)
+WHERE (%(status)s IS NULL OR Status = %(status)s)
 ORDER BY Lname, Fname, Start_Date;
 
 -- [C1_BALANCES] used on: Reports
@@ -123,8 +124,8 @@ SELECT t.T_ID, CONCAT(t.Fname, ' ', t.Lname) AS Trainer,
 FROM Trainer t
 LEFT JOIN Taught_By tb ON tb.T_ID = t.T_ID
 LEFT JOIN Session s ON s.SESH_ID = tb.SESH_ID
-     AND (%(date_from)s = '' OR s.Date >= %(date_from)s)
-     AND (%(date_to)s = '' OR s.Date <= %(date_to)s)
+     AND (%(date_from)s IS NULL OR s.Date >= %(date_from)s)
+     AND (%(date_to)s IS NULL OR s.Date <= %(date_to)s)
 LEFT JOIN Style st ON st.S_ID = s.S_ID
 LEFT JOIN (
     SELECT s2.SESH_ID, COUNT(b.M_ID) AS Booked
@@ -150,7 +151,7 @@ SELECT LEFT(p.Date, 7) AS Month,
 FROM Payment p
 JOIN Membership ms ON ms.MS_ID = p.MS_ID
 JOIN Plan pl ON pl.P_ID = ms.P_ID
-WHERE (%(year)s = '' OR YEAR(p.Date) = %(year)s)
+WHERE (%(year)s IS NULL OR YEAR(p.Date) = %(year)s)
 GROUP BY LEFT(p.Date, 7), pl.P_ID, pl.Name
 ORDER BY Month DESC, Revenue DESC;
 

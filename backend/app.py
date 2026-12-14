@@ -161,7 +161,13 @@ def arg(name):
     return request.args.get(name, "").strip()
 
 
+def opt(name):
+    """Optional filter: None when blank, so the SQL can test `IS NULL`."""
+    return arg(name) or None
+
+
 def arg_date(name, default=None):
+    """Optional date filter: None when blank (or `default`)."""
     raw = arg(name)
     if not raw:
         return default
@@ -252,7 +258,7 @@ def delete_member(m_id):
 # ---------------------------------------------------------------------------
 @app.get("/api/memberships")
 def search_memberships():
-    params = {"plan": arg("plan"), "status": arg("status")}
+    params = {"plan": opt("plan"), "status": opt("status")}
     return with_sql(db.query(Q.S5_MEMBERSHIP_SEARCH, params), Q.S5_MEMBERSHIP_SEARCH)
 
 
@@ -310,7 +316,7 @@ def delete_membership(ms_id):
 # ---------------------------------------------------------------------------
 @app.get("/api/sessions")
 def search_sessions():
-    params = {"style": arg("style"), "date_from": arg_date("from", ""), "date_to": arg_date("to", "")}
+    params = {"style": opt("style"), "date_from": arg_date("from"), "date_to": arg_date("to")}
     return with_sql(db.query(Q.S2_SESSION_SEARCH, params), Q.S2_SESSION_SEARCH)
 
 
@@ -399,7 +405,7 @@ def delete_booking(m_id, sesh_id):
 # ---------------------------------------------------------------------------
 @app.get("/api/payments")
 def search_payments():
-    params = {"member": arg("member"), "date_from": arg_date("from", ""), "date_to": arg_date("to", "")}
+    params = {"member": opt("member"), "date_from": arg_date("from"), "date_to": arg_date("to")}
     return with_sql(db.query(Q.S3_PAYMENT_SEARCH, params), Q.S3_PAYMENT_SEARCH)
 
 
@@ -451,7 +457,7 @@ def report_balances():
 
 @app.get("/api/reports/c2")
 def report_trainers():
-    params = {"date_from": arg_date("from", ""), "date_to": arg_date("to", "")}
+    params = {"date_from": arg_date("from"), "date_to": arg_date("to")}
     return with_sql(db.query(Q.C2_TRAINER_UTILIZATION, params), Q.C2_TRAINER_UTILIZATION)
 
 
@@ -460,7 +466,7 @@ def report_revenue():
     year = arg("year")
     if year and not year.isdigit():
         raise AppError("Year must be a number.")
-    return with_sql(db.query(Q.C3_MONTHLY_REVENUE, {"year": year}), Q.C3_MONTHLY_REVENUE)
+    return with_sql(db.query(Q.C3_MONTHLY_REVENUE, {"year": year or None}), Q.C3_MONTHLY_REVENUE)
 
 
 @app.get("/api/reports/c4")
