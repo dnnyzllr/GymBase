@@ -127,6 +127,10 @@ run it again. The script then creates a virtual environment, installs dependenci
 builds the `gymbase` database with 390 rows of sample data, and serves the app at
 **http://localhost:5000**.
 
+**No local MySQL?** Point `backend/.env` at any hosted MySQL 8 server that has the
+`gymbase` schema loaded (set `DB_HOST`, `DB_USER`, `DB_PASSWORD` and `DB_SSL=true`).
+The run script detects a remote host and starts the app without touching the database.
+
 <details>
 <summary>Manual setup and troubleshooting</summary>
 

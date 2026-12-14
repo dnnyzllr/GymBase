@@ -29,6 +29,10 @@ def connect():
     load_dotenv(ENV)
     host = os.getenv("DB_HOST", "localhost")
     if host not in ("localhost", "127.0.0.1"):
+        if "--if-missing" in sys.argv:
+            # Hosted database (e.g. Azure): it's managed separately, so just start the app.
+            print(f"Using hosted database at {host}.")
+            sys.exit(0)
         fail(f"reset_db.py only runs against local MySQL, but DB_HOST is {host}.")
     try:
         return mysql.connector.connect(
