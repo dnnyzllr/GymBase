@@ -5,6 +5,7 @@ The browser never talks to MySQL. It calls the /api/... routes below, and
 each route runs parameterized SQL from queries.py through db.py.
 """
 import datetime as dt
+import hmac
 import os
 import re
 from decimal import Decimal, InvalidOperation
@@ -91,9 +92,10 @@ def handle_mysql_error(e):
             friendly = "That member is already booked into this session."
         else:
             friendly = "That record already exists (duplicate key)."
-    elif code == errorcode.ER_NO_REFERENCED_ROW_2:
+    # MySQL uses the shorter codes when the login has limited rights (the hosted app).
+    elif code in (errorcode.ER_NO_REFERENCED_ROW_2, errorcode.ER_NO_REFERENCED_ROW):
         friendly = "That refers to a record that doesn't exist (foreign key)."
-    elif code == errorcode.ER_ROW_IS_REFERENCED_2:
+    elif code in (errorcode.ER_ROW_IS_REFERENCED_2, errorcode.ER_ROW_IS_REFERENCED):
         friendly = "Can't delete: other records still depend on this one (foreign key)."
     elif code == errorcode.ER_BAD_NULL_ERROR:
         friendly = "A required field is missing."
@@ -177,7 +179,7 @@ def arg_date(name, default=None):
 
 
 def today():
-    return dt.date.today()
+    return db.today()
 
 
 def with_sql(rows, sql):
@@ -482,6 +484,33 @@ def report_engagement():
 def report_plans():
     params = {"as_of": arg_date("as_of", today().isoformat())}
     return with_sql(db.query(Q.C5_PLAN_VALUE, params), Q.C5_PLAN_VALUE)
+
+
+# ---------------------------------------------------------------------------
+# Reset page for the hosted demo. Off unless RESET_CODE is set on the server.
+# ---------------------------------------------------------------------------
+RESET_PAGE = """<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reset GymBase</title><link rel="stylesheet" href="style.css"></head><body>
+<main><h1>Reset sample data</h1><p class="subtitle">Puts back the original rows and removes every change.</p>
+<form method="post" class="panel"><label for="code">Reset code</label>
+<input id="code" name="code" type="password" autocomplete="off" required>
+<button type="submit">Reset</button><p role="status">{message}</p><p><a href="/">Back to GymBase</a></p></form></main></body></html>"""
+
+
+@app.route("/reset", methods=["GET", "POST"])
+def reset_page():
+    code = os.getenv("RESET_CODE", "")
+    if not code:
+        raise AppError("Reset is turned off on this server.", 404)
+    message = ""
+    if request.method == "POST":
+        given = request.form.get("code", "").strip()
+        if not hmac.compare_digest(given.encode(), code.encode()):
+            return RESET_PAGE.format(message="Wrong code. Nothing was changed."), 403
+        db.reset_sample_data()
+        message = "Done. The original sample data is back."
+    return RESET_PAGE.format(message=message)
 
 
 # ---------------------------------------------------------------------------

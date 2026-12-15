@@ -164,6 +164,20 @@ python backend/app.py
 
 </details>
 
+## Hosting on Azure
+
+With the database already on Azure Database for MySQL, open Azure Cloud Shell (Bash) and run
+this from the project folder:
+
+```bash
+bash azure/deploy.sh
+```
+
+It creates a free App Service web app, gives it a database login that can only read and change
+rows in `gymbase`, loads the sample data, and prints the public link. `/reset` on that link puts
+the sample data back, using the reset code the script prints. There is no user login, so share
+the link only with people who should be able to edit the data.
+
 ## Project structure
 
 ```

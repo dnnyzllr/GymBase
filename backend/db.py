@@ -5,7 +5,9 @@ can point at local MySQL for the demo or at the Azure server by changing one fil
 All queries use parameter placeholders (%s), never string formatting, so user
 input can't be used for SQL injection.
 """
+import datetime as dt
 import os
+from zoneinfo import ZoneInfo
 from contextlib import contextmanager
 
 import mysql.connector
@@ -14,12 +16,27 @@ from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 
+# Cloud servers run on UTC. Use the gym's own time zone for "today", both in
+# Python and in MySQL's CURDATE(), so the date doesn't roll over at 4 PM.
+GYM_TZ = ZoneInfo(os.getenv("GYM_TZ", "America/Los_Angeles"))
+
+
+def today():
+    return dt.datetime.now(GYM_TZ).date()
+
+
+def _utc_offset():
+    raw = dt.datetime.now(GYM_TZ).strftime("%z")  # -0800
+    return f"{raw[:3]}:{raw[3:]}"
+
+
 _config = {
     "host": os.getenv("DB_HOST", "localhost"),
     "port": int(os.getenv("DB_PORT", "3306")),
     "user": os.getenv("DB_USER", "root"),
     "password": os.getenv("DB_PASSWORD", ""),
     "database": os.getenv("DB_NAME", "gymbase"),
+    "time_zone": _utc_offset(),
 }
 # Azure only accepts TLS connections; local MySQL doesn't need it.
 if os.getenv("DB_SSL", "false").lower() == "true":
@@ -75,3 +92,26 @@ def transaction():
 def db_info():
     """Where the app is connected, for the footer of the UI (never the password)."""
     return {"host": _config["host"], "database": _config["database"]}
+
+
+def reset_sample_data():
+    """Put back the original sample rows without dropping any tables.
+
+    Runs as one transaction: if anything fails, the current data stays.
+    """
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "database", "sample_data.sql")
+    with open(path, encoding="utf-8") as f:
+        lines = [line for line in f if line.strip() and not line.strip().startswith("--")]
+    with transaction() as cur:
+        # Child tables first, so no foreign key is broken along the way.
+        for table in ("Books", "Taught_By", "Payment", "Membership", "Session",
+                      "Member", "Trainer", "Style", "Plan"):
+            cur.execute(f"DELETE FROM {table}")
+        statement = []
+        for line in lines:
+            statement.append(line)
+            if line.strip().endswith(";"):
+                sql = "".join(statement)
+                statement = []
+                if not sql.upper().startswith("USE "):
+                    cur.execute(sql)
